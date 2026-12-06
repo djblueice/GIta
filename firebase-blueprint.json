@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "DeliveryStop": {
+      "title": "DeliveryStop",
+      "description": "A delivery stop scanned via OCR or entered manually, including coordinates, route order, and completion tracking.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the driver owning this stop."
+        },
+        "address": {
+          "type": "string",
+          "description": "Full street address of the shipping destination."
+        },
+        "recipientName": {
+          "type": "string",
+          "description": "Optional recipient or company name extracted or entered."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Delivery notes or package details."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "WGS84 latitude of the delivery stop."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "WGS84 longitude of the delivery stop."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "COMPLETED"],
+          "description": "Lifecycle state of the delivery stop."
+        },
+        "routeOrder": {
+          "type": "integer",
+          "description": "Zero-based index in the optimized circular route."
+        },
+        "distanceFromPrevKm": {
+          "type": "number",
+          "description": "Leg distance in kilometers from the previous stop or driver origin."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Creation date key in YYYY-MM-DD format."
+        },
+        "completedDateKey": {
+          "type": "string",
+          "description": "Completion date key in YYYY-MM-DD format when completed."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the delivery was completed (FieldValue.serverTimestamp())."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "address",
+        "recipientName",
+        "notes",
+        "latitude",
+        "longitude",
+        "status",
+        "routeOrder",
+        "distanceFromPrevKm",
+        "dateKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyWorkStats": {
+      "title": "DailyWorkStats",
+      "description": "Daily work hours, distance driven, and completed delivery count per day.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the driver."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Calendar day key in YYYY-MM-DD format."
+        },
+        "workSeconds": {
+          "type": "integer",
+          "description": "Accumulated total work seconds for the day."
+        },
+        "totalDistanceKm": {
+          "type": "number",
+          "description": "Total kilometers driven on this day."
+        },
+        "completedCount": {
+          "type": "integer",
+          "description": "Number of deliveries completed on this day."
+        },
+        "shiftActive": {
+          "type": "boolean",
+          "description": "Whether a work shift timer is currently running."
+        },
+        "shiftStartedEpochMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds when the current active shift segment started (0 when paused)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "workSeconds",
+        "totalDistanceKm",
+        "completedCount",
+        "shiftActive",
+        "shiftStartedEpochMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/DeliveryStop" },
+      "description": "Driver delivery stops and completed delivery history."
+    },
+    "/users/{userId}/daily_stats/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyWorkStats" },
+      "description": "Daily statistics for kilometers driven and work hours."
+    }
+  }
+}

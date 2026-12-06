@@ -1,0 +1,176 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidDeliveryStop(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.address is string &&
+             data.address.size() >= 2 &&
+             data.address.size() <= 300 &&
+             data.recipientName is string &&
+             data.recipientName.size() <= 120 &&
+             data.notes is string &&
+             data.notes.size() <= 300 &&
+             data.latitude is number &&
+             data.latitude >= -90.0 &&
+             data.latitude <= 90.0 &&
+             data.longitude is number &&
+             data.longitude >= -180.0 &&
+             data.longitude <= 180.0 &&
+             data.status in ['PENDING', 'COMPLETED'] &&
+             data.routeOrder is int &&
+             data.routeOrder >= 0 &&
+             data.routeOrder <= 1000 &&
+             data.distanceFromPrevKm is number &&
+             data.distanceFromPrevKm >= 0.0 &&
+             data.distanceFromPrevKm <= 5000.0 &&
+             isValidDateKey(data.dateKey) &&
+             (!('completedDateKey' in data) || isValidDateKey(data.completedDateKey)) &&
+             (!('completedAt' in data) || (data.completedAt is timestamp && data.completedAt <= request.time)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidDailyStats(data, userId, dateKey) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidDateKey(data.dateKey) &&
+             data.dateKey == dateKey &&
+             data.workSeconds is int &&
+             data.workSeconds >= 0 &&
+             data.workSeconds <= 86400 &&
+             data.totalDistanceKm is number &&
+             data.totalDistanceKm >= 0.0 &&
+             data.totalDistanceKm <= 10000.0 &&
+             data.completedCount is int &&
+             data.completedCount >= 0 &&
+             data.completedCount <= 5000 &&
+             data.shiftActive is bool &&
+             data.shiftStartedEpochMs is int &&
+             data.shiftStartedEpochMs >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/deliveries/{deliveryId} {
+      allow get: if isOwner(userId) && isValidId(deliveryId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(deliveryId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'address', 'recipientName', 'notes',
+                         'latitude', 'longitude', 'status', 'routeOrder',
+                         'distanceFromPrevKm', 'dateKey', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'address', 'recipientName', 'notes',
+                         'latitude', 'longitude', 'status', 'routeOrder',
+                         'distanceFromPrevKm', 'dateKey', 'completedDateKey',
+                         'completedAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().status == 'PENDING' &&
+                       !('completedDateKey' in incoming()) &&
+                       !('completedAt' in incoming()) &&
+                       isValidDeliveryStop(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(deliveryId) &&
+                       isValidDeliveryStop(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().dateKey == existing().dateKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status == 'PENDING' && (
+                         // Action 1: Reorder route / update leg distance
+                         (incoming().status == 'PENDING' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['routeOrder', 'distanceFromPrevKm', 'updatedAt'])) ||
+                         // Action 2: Edit stop details
+                         (incoming().status == 'PENDING' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['address', 'recipientName', 'notes', 'latitude', 'longitude', 'updatedAt'])) ||
+                         // Action 3: Complete delivery (terminal state transition)
+                         (incoming().status == 'COMPLETED' &&
+                          ('completedDateKey' in incoming()) &&
+                          ('completedAt' in incoming()) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'distanceFromPrevKm', 'completedDateKey', 'completedAt', 'updatedAt']))
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(deliveryId);
+    }
+
+    match /users/{userId}/daily_stats/{dateKey} {
+      allow get: if isOwner(userId) && isValidId(dateKey);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(dateKey) &&
+                       incoming().keys().hasAll([
+                         'userId', 'dateKey', 'workSeconds', 'totalDistanceKm',
+                         'completedCount', 'shiftActive', 'shiftStartedEpochMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'dateKey', 'workSeconds', 'totalDistanceKm',
+                         'completedCount', 'shiftActive', 'shiftStartedEpochMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidDailyStats(incoming(), userId, dateKey);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(dateKey) &&
+                       isValidDailyStats(incoming(), userId, dateKey) &&
+                       incoming().userId == existing().userId &&
+                       incoming().dateKey == existing().dateKey &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Shift timer toggle / heartbeat
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'workSeconds', 'shiftActive', 'shiftStartedEpochMs', 'updatedAt'
+                         ]) ||
+                         // Action 2: Distance & completed deliveries update
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'totalDistanceKm', 'completedCount', 'updatedAt'
+                         ]) ||
+                         // Action 3: Combined stats sync
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'workSeconds', 'totalDistanceKm', 'completedCount',
+                           'shiftActive', 'shiftStartedEpochMs', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(dateKey);
+    }
+  }
+}

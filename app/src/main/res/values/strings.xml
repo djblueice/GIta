@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">GiroConsegne</string>
+    <string name="nav_route">Percorso</string>
+    <string name="nav_scanner">Scanner OCR</string>
+    <string name="nav_history">Cronologia</string>
+    <string name="nav_stats">Statistiche</string>
+    <string name="auth_title">GiroConsegne</string>
+    <string name="auth_subtitle">Scansiona etichette, ottimizza il giro circolare, naviga con Google Maps ed esporta in KML.</string>
+    <string name="sign_in_google">Accedi con Google</string>
+    <string name="sign_out">Esci</string>
+    <string name="start_shift">Avvia turno</string>
+    <string name="pause_shift">Pausa turno</string>
+    <string name="resume_shift">Riprendi turno</string>
+    <string name="optimize_route">Ottimizza giro circolare</string>
+    <string name="open_full_route_maps">Apri giro in Maps</string>
+    <string name="navigate_next_stop">Naviga prossima tappa</string>
+    <string name="complete_delivery">Consegna completata</string>
+    <string name="export_kml">Esporta KML</string>
+    <string name="share_kml">Apri / Condividi KML</string>
+</resources>

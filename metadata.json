@@ -1,0 +1,6 @@
+{
+  "name": "GiroConsegne",
+  "description": "App per consegne in auto con scansione OCR degli indirizzi, ottimizzazione percorso circolare, navigazione Google Maps, statistiche ed esportazione KML.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
